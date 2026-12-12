@@ -15,6 +15,9 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.ContentScale
+import android.net.Uri
+import coil.compose.AsyncImage
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -218,14 +221,15 @@ fun UniversalSearchHub(
                             modifier = Modifier.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(
+                            AsyncImage(
+                                model = track.thumbnailUrl?.let { "https://cinima-65jq.onrender.com/api/ytmusic/proxy-image?url=${Uri.encode(it)}" }
+                                    ?: "https://cinima-65jq.onrender.com/api/ytmusic/artwork?title=${Uri.encode(track.title)}&artist=${Uri.encode(track.artist)}",
+                                contentDescription = "${track.title} artwork",
+                                contentScale = ContentScale.Crop,
                                 modifier = Modifier
-                                    .size(42.dp)
-                                    .background(Color(0xFF27272A), RoundedCornerShape(8.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Default.Search, contentDescription = null, tint = accentColor)
-                            }
+                                    .size(54.dp)
+                                    .background(Color(0xFF27272A), RoundedCornerShape(10.dp))
+                            )
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(track.title, color = Color.White, fontSize = 15.sp, maxLines = 1)
