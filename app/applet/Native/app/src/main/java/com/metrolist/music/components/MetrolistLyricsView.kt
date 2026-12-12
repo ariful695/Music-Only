@@ -1,24 +1,32 @@
 package com.metrolist.music.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.music.data.LyricLine
+import kotlinx.coroutines.delay
 
 @Composable
 fun MetrolistLyricsView(
@@ -30,64 +38,167 @@ fun MetrolistLyricsView(
     onSeekTo: (Float) -> Unit = {}
 ) {
     val listState = rememberLazyListState()
+    var manualScrollPaused by remember(trackTitle) { mutableStateOf(false) }
     val activeLineIndex = remember(lyrics, currentPositionSec) {
         lyrics.indexOfLast { it.timeSec <= currentPositionSec }.coerceAtLeast(0)
     }
-    LaunchedEffect(activeLineIndex) {
-        if (lyrics.isNotEmpty()) listState.animateScrollToItem(activeLineIndex)
+
+    val nestedScrollConnection = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && (consumed.y != 0f || available.y != 0f)) {
+                    manualScrollPaused = true
+                }
+                return Offset.Zero
+            }
+        }
+    }
+
+    LaunchedEffect(manualScrollPaused) {
+        if (manualScrollPaused) {
+            delay(5000)
+            manualScrollPaused = false
+        }
+    }
+
+    LaunchedEffect(trackTitle, lyrics.size) {
+        if (lyrics.isNotEmpty()) listState.scrollToItem(0)
+        manualScrollPaused = false
+    }
+
+    LaunchedEffect(activeLineIndex, manualScrollPaused, lyrics.size) {
+        if (lyrics.isNotEmpty() && !manualScrollPaused) {
+            val viewport = listState.layoutInfo.viewportSize.height
+            val offset = if (viewport > 0) -(viewport * 0.38f).toInt() else 0
+            listState.animateScrollToItem(activeLineIndex, scrollOffset = offset)
+        }
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFF09090B))
-            .padding(24.dp)
+            .nestedScroll(nestedScrollConnection)
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+        ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(trackTitle, color = Color.White, fontSize = 18.sp, style = MaterialTheme.typography.titleLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    IconButton(onClick = {}) {
-                        Icon(Icons.Default.Sync, contentDescription = "Resync", tint = accentColor)
-                    }
-                    IconButton(onClick = onClose) {
-                        Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.White)
-                    }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "LYRICS",
+                        color = accentColor,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 2.sp
+                    )
+                    Text(
+                        text = trackTitle,
+                        color = Color.White,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                }
+                if (manualScrollPaused) {
+                    Text(
+                        text = "Auto-scroll paused",
+                        color = Color.LightGray,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(end = 6.dp)
+                    )
+                } else {
+                    Icon(Icons.Default.GraphicEq, contentDescription = null, tint = accentColor)
+                    Spacer(Modifier.width(8.dp))
+                }
+                IconButton(onClick = onClose) {
+                    Icon(Icons.Default.Close, contentDescription = "Close lyrics", tint = Color.White)
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
-
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                itemsIndexed(lyrics) { index, line ->
-                    val isActive = index == activeLineIndex
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSeekTo(line.timeSec.toFloat()) },
-                        color = if (isActive) accentColor.copy(alpha = 0.2f) else Color.Transparent,
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                text = line.text,
-                                color = if (isActive) Color.White else Color.Gray,
-                                fontSize = if (isActive) 20.sp else 16.sp
-                            )
-                            if (line.translation != null) {
-                                Spacer(modifier = Modifier.height(4.dp))
+            if (lyrics.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("No synced lyrics found", color = Color.Gray, fontSize = 16.sp)
+                }
+            } else {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .weight(1f),
+                    contentPadding = PaddingValues(
+                        start = 24.dp,
+                        end = 24.dp,
+                        top = 120.dp,
+                        bottom = 180.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(26.dp)
+                ) {
+                    itemsIndexed(lyrics, key = { index, line -> "${line.timeSec}-$index" }) { index, line ->
+                        val isActive = index == activeLineIndex
+                        val targetColor = if (isActive) Color.White else Color(0xFF77777F)
+                        val lineColor by animateColorAsState(
+                            targetValue = targetColor,
+                            label = "lyric-line-color"
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSeekTo(line.timeSec.toFloat()) }
+                                .padding(vertical = 3.dp)
+                        ) {
+                            if (line.words.isNotEmpty()) {
+                                val karaokeText = buildAnnotatedString {
+                                    line.words.forEachIndexed { wordIndex, word ->
+                                        val nextStart = line.words.getOrNull(wordIndex + 1)?.timeSec
+                                        val wordEnd = word.endTimeSec ?: nextStart ?: (word.timeSec + 0.45f)
+                                        val wordActive = currentPositionSec >= word.timeSec && currentPositionSec < wordEnd
+                                        val wordComplete = currentPositionSec >= wordEnd
+                                        val wordColor = when {
+                                            wordActive || wordComplete -> Color.White
+                                            else -> Color(0xFF77777F)
+                                        }
+                                        withStyle(SpanStyle(color = wordColor, fontWeight = if (wordActive) FontWeight.Bold else FontWeight.SemiBold)) {
+                                            append(word.text)
+                                        }
+                                        if (wordIndex < line.words.lastIndex && !word.text.endsWith(" ")) append(" ")
+                                    }
+                                }
                                 Text(
-                                    text = line.translation,
-                                    color = Color.Gray.copy(alpha = 0.8f),
-                                    fontSize = 14.sp
+                                    text = karaokeText,
+                                    fontSize = if (isActive) 27.sp else 21.sp,
+                                    lineHeight = if (isActive) 36.sp else 30.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            } else {
+                                Text(
+                                    text = line.text,
+                                    color = lineColor,
+                                    fontSize = if (isActive) 27.sp else 21.sp,
+                                    lineHeight = if (isActive) 36.sp else 30.sp,
+                                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold
+                                )
+                            }
+                            line.translation?.takeIf { it.isNotBlank() }?.let { translation ->
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = translation,
+                                    color = if (isActive) Color(0xFFB7B7C0) else Color(0xFF55555D),
+                                    fontSize = 14.sp,
+                                    lineHeight = 21.sp
                                 )
                             }
                         }
