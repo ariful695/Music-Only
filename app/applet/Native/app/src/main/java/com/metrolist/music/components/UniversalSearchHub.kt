@@ -46,11 +46,13 @@ fun UniversalSearchHub(
     val preferences = remember { context.getSharedPreferences("music_only_search", Context.MODE_PRIVATE) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf("All") }
+    var isSearchSubmitted by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<Track>>(emptyList()) }
     var albums by remember { mutableStateOf<List<MusicAlbum>>(emptyList()) }
     var artists by remember { mutableStateOf<List<MusicArtist>>(emptyList()) }
     var topTrack by remember { mutableStateOf<Track?>(null) }
     var suggestions by remember { mutableStateOf<List<String>>(emptyList()) }
+    var recommendedTracks by remember { mutableStateOf<List<Track>>(emptyList()) }
     var isLoading by remember { mutableStateOf(false) }
     var isLoadingDetail by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -80,20 +82,36 @@ fun UniversalSearchHub(
         artistAlbums = emptyList()
     }
 
-    LaunchedEffect(searchQuery, selectedFilter) {
+    LaunchedEffect(searchQuery) {
+        val query = searchQuery.trim()
+        suggestions = emptyList()
+        recommendedTracks = emptyList()
+        if (query.length < 2) return@LaunchedEffect
+        delay(180)
+        try {
+            val response = MusicApiRepository.suggestions(query)
+            if (response.live) {
+                suggestions = response.suggestions.take(7)
+                recommendedTracks = response.recommendedTracks.take(6)
+            }
+        } catch (_: Exception) {
+            // Keep the search field responsive if autocomplete is unavailable.
+        }
+    }
+
+    LaunchedEffect(searchQuery, selectedFilter, isSearchSubmitted) {
         val query = searchQuery.trim()
         results = emptyList()
         albums = emptyList()
         artists = emptyList()
         topTrack = null
-        suggestions = emptyList()
         errorMessage = null
-        if (query.isBlank()) {
+        if (query.isBlank() || !isSearchSubmitted) {
             isLoading = false
             return@LaunchedEffect
         }
         isLoading = true
-        delay(250)
+        delay(180)
         try {
             val response = MusicApiRepository.search(query, selectedFilter)
             if (response.live) {
@@ -104,10 +122,7 @@ fun UniversalSearchHub(
             } else {
                 errorMessage = "Live music search is temporarily unavailable. Please try again."
             }
-            if (query.length >= 2) {
-                suggestions = MusicApiRepository.suggestions(query).take(7)
-            }
-        } catch (error: Exception) {
+        } catch (error) {
             errorMessage = error.message?.takeIf { it.contains("HTTP") }
                 ?: "Could not connect to the music service. Check your internet connection."
         } finally {
@@ -275,12 +290,12 @@ fun UniversalSearchHub(
     ) {
         OutlinedTextField(
             value = searchQuery,
-            onValueChange = { searchQuery = it; resetDetail() },
+            onValueChange = { searchQuery = it; isSearchSubmitted = false; resetDetail() },
             placeholder = { Text("Search songs, artists, albums...", color = Color.Gray) },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = accentColor) },
             trailingIcon = {
                 if (searchQuery.isNotEmpty()) {
-                    IconButton(onClick = { searchQuery = ""; resetDetail() }) {
+                    IconButton(onClick = { searchQuery = ""; isSearchSubmitted = false; resetDetail() }) {
                         Icon(Icons.Default.Close, contentDescription = "Clear search", tint = Color.Gray)
                     }
                 }
@@ -289,7 +304,7 @@ fun UniversalSearchHub(
             singleLine = true,
             shape = RoundedCornerShape(24.dp),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { rememberSearch(searchQuery) }),
+            keyboardActions = KeyboardActions(onSearch = { rememberSearch(searchQuery); isSearchSubmitted = true }),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = accentColor,
                 unfocusedBorderColor = Color(0xFF27272A),
@@ -323,7 +338,7 @@ fun UniversalSearchHub(
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     recentSearches.forEach { term ->
                         Row(
-                            modifier = Modifier.fillMaxWidth().clickable { searchQuery = term }.padding(vertical = 7.dp),
+                            modifier = Modifier.fillMaxWidth().clickable { searchQuery = term; isSearchSubmitted = false }.padding(vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(Icons.Default.History, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(18.dp))
@@ -335,6 +350,40 @@ fun UniversalSearchHub(
             }
             Spacer(Modifier.height(18.dp))
             Text("Search to discover music", color = Color.Gray, fontSize = 14.sp)
+        } else if (!isSearchSubmitted) {
+            if (suggestions.isNotEmpty()) {
+                Text("Suggestions", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(6.dp))
+                suggestions.forEach { suggestion ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { searchQuery = suggestion }.padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Search, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Text(suggestion, color = Color.LightGray, fontSize = 13.sp)
+                    }
+                }
+            }
+            if (recommendedTracks.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Text("Best matches", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(recommendedTracks, key = { it.id }) { track ->
+                        TrackResultRow(track, accentColor) {
+                            rememberSearch(searchQuery)
+                            onSongSelected(track, recommendedTracks)
+                        }
+                    }
+                }
+            } else {
+                Spacer(Modifier.height(8.dp))
+                Text("Press search on the keyboard to see all results", color = Color.Gray, fontSize = 13.sp)
+                Spacer(Modifier.weight(1f))
+            }
         } else {
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -351,20 +400,6 @@ fun UniversalSearchHub(
                             labelColor = Color.LightGray
                         )
                     )
-                }
-            }
-
-            if (suggestions.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                suggestions.forEach { suggestion ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().clickable { searchQuery = suggestion }.padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Default.Search, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(17.dp))
-                        Spacer(Modifier.width(10.dp))
-                        Text(suggestion, color = Color.LightGray, fontSize = 13.sp)
-                    }
                 }
             }
 
@@ -388,13 +423,14 @@ fun UniversalSearchHub(
                         Text("Top result", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         TrackResultRow(topTrack!!, accentColor) {
                             rememberSearch(searchQuery)
-                            onSongSelected(topTrack!!, results.ifEmpty { listOf(topTrack!!) })
+                            val queue = if (results.any { it.id == topTrack!!.id }) results else listOf(topTrack!!) + results
+                            onSongSelected(topTrack!!, queue)
                         }
                     }
                 }
                 if (selectedFilter == "All" || selectedFilter == "Albums" || selectedFilter == "Playlists") {
                     if (albums.isNotEmpty()) item { Text("Albums & playlists", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
-                    items(albums, key = { "album-${it.id}" }) { album ->
+                    items(albums.filter { selectedFilter != "Playlists" || it.type == "Playlist" }, key = { "album-${it.id}" }) { album ->
                         AlbumResultRow(album, accentColor) { selectedAlbum = album }
                     }
                 }
@@ -406,7 +442,7 @@ fun UniversalSearchHub(
                 }
                 if (selectedFilter != "Albums" && selectedFilter != "Artists" && selectedFilter != "Playlists") {
                     if (results.isNotEmpty()) item { Text("Songs", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
-                    items(results, key = { it.id }) { track ->
+                    items(results.filterNot { selectedFilter == "All" && it.id == topTrack?.id }, key = { it.id }) { track ->
                         TrackResultRow(track, accentColor) {
                             rememberSearch(searchQuery)
                             onSongSelected(track, results)
@@ -414,6 +450,7 @@ fun UniversalSearchHub(
                     }
                 }
             }
+
         }
     }
 }
