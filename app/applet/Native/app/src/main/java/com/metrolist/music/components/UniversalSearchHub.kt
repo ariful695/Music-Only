@@ -23,6 +23,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -478,7 +479,7 @@ private fun ArtistResultRow(artist: MusicArtist, onClick: () -> Unit) {
             model = albumArtworkUrl(artist.thumbnailUrl, artist.name, artist.name),
             contentDescription = artist.name,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.size(52.dp).background(Color(0xFF27272A, RoundedCornerShape(26.dp))
+            modifier = Modifier.size(52.dp).clip(RoundedCornerShape(26.dp)).background(Color(0xFF27272A))
         )
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
