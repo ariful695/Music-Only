@@ -1,17 +1,14 @@
 package com.metrolist.music.ui.theme
 
 import androidx.compose.ui.graphics.Color
-import androidx.compose.math.*
-import kotlin.math.*
 
 /**
- * Mirrors TypeScript `src/utils/palette.ts`:
- * Extracts dominant artwork colors, calculates perceptual chroma,
- * and builds M3 Expressive DynamicTrackTheme without cyan fallback.
+ * Artwork palette classification and Material 3 track theme.
+ * Kept intact as part of the newer artwork-colour logic.
  */
 data class DynamicTrackTheme(
     val isLight: Boolean,
-    val paletteStyle: String, // "Neutral" | "TonalSpot" | "Vibrant"
+    val paletteStyle: String,
     val surface: Color,
     val surfaceContainer: Color,
     val surfaceContainerHigh: Color,
@@ -39,10 +36,14 @@ object PaletteExtractor {
     fun buildTheme(dominantHex: String, vibrantHex: String): DynamicTrackTheme {
         val domColor = Color(android.graphics.Color.parseColor(dominantHex))
         val vibColor = Color(android.graphics.Color.parseColor(vibrantHex))
-        
+
         return DynamicTrackTheme(
             isLight = false,
-            paletteStyle = "Vibrant",
+            paletteStyle = classifyChroma(
+                android.graphics.Color.red(android.graphics.Color.parseColor(vibrantHex)),
+                android.graphics.Color.green(android.graphics.Color.parseColor(vibrantHex)),
+                android.graphics.Color.blue(android.graphics.Color.parseColor(vibrantHex))
+            ),
             surface = Color.Black,
             surfaceContainer = Color(0xFF1E2028),
             surfaceContainerHigh = Color(0xFF2E313D),
