@@ -232,6 +232,7 @@ fun LibraryScreen(accentColor: Color) {
 @Composable
 fun MiniPlayer(
     title: String,
+    artworkUrl: String,
     artist: String,
     isPlaying: Boolean,
     progress: Float,
@@ -256,7 +257,8 @@ fun MiniPlayer(
                 progress = progress,
                 isPlaying = isPlaying,
                 accentColor = accentColor,
-                onClick = onPlayPauseToggle
+                onClick = onPlayPauseToggle,
+                artworkUrl = artworkUrl
             )
         }
     }
