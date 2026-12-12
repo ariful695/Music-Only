@@ -34,6 +34,28 @@ object MusicApiRepository {
             )
         }
 
+    data class StreamInfo(
+        val streamable: Boolean,
+        val audioUrl: String?,
+        val provider: String?
+    )
+
+    suspend fun stream(track: Track): StreamInfo = withContext(Dispatchers.IO) {
+        val query = buildString {
+            track.videoId?.let { append("videoId=${encode(it)}&") }
+            append("title=${encode(track.title)}")
+            append("&artist=${encode(track.artist)}")
+        }
+        val json = get("$API_PREFIX/stream?$query")
+        val rawAudioUrl = json.optString("audioUrl").takeIf { it.isNotBlank() }
+        val resolvedAudioUrl = rawAudioUrl?.let { URL(URL(BASE_URL), it).toString() }
+        StreamInfo(
+            streamable = json.optBoolean("streamable", false) && resolvedAudioUrl != null,
+            audioUrl = resolvedAudioUrl,
+            provider = json.optString("provider").takeIf { it.isNotBlank() }
+        )
+    }
+
     suspend fun lyrics(track: Track): List<LyricLine> =
         withContext(Dispatchers.IO) {
             val query = buildString {
