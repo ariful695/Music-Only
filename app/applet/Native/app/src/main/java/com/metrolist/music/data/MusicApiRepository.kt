@@ -34,6 +34,33 @@ object MusicApiRepository {
             )
         }
 
+    suspend fun lyrics(track: Track): List<LyricLine> =
+        withContext(Dispatchers.IO) {
+            val query = buildString {
+                append("title=${encode(track.title)}")
+                append("&artist=${encode(track.artist)}")
+                append("&durationSec=${track.durationSec}")
+                track.videoId?.let { append("&videoId=${encode(it)}") }
+            }
+            val json = get("$API_PREFIX/lyrics?$query")
+            val array = json.optJSONArray("lyrics") ?: JSONArray()
+            buildList {
+                for (index in 0 until array.length()) {
+                    val line = array.optJSONObject(index) ?: continue
+                    val text = line.optString("text")
+                    if (text.isNotBlank()) {
+                        add(
+                            LyricLine(
+                                timeSec = line.optDouble("timeSec", 0.0).toInt(),
+                                text = text,
+                                translation = line.optString("translation").takeIf { it.isNotBlank() }
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
     suspend fun suggestions(query: String): List<String> =
         withContext(Dispatchers.IO) {
             val json = get("$API_PREFIX/suggestions?q=${encode(query)}")
