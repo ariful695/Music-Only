@@ -32,7 +32,9 @@ class MainActivity : ComponentActivity() {
                 onDispose { exoPlayer.release() }
             }
             var currentTab by remember { mutableStateOf("home") }
-            var currentTrack by remember { mutableStateOf(CatalogRepository.seedTracks[1]) } // Initial selection only; playback starts after an explicit user action\n            var playbackQueue by remember { mutableStateOf(CatalogRepository.seedTracks) }\n            var currentQueueIndex by remember { mutableIntStateOf(1) }
+            var currentTrack by remember { mutableStateOf(CatalogRepository.seedTracks[1]) } // Initial selection only; playback starts after an explicit user action
+            var playbackQueue by remember { mutableStateOf(CatalogRepository.seedTracks) }
+            var currentQueueIndex by remember { mutableIntStateOf(1) }
             val accentColor = Color(0xFF8B5CF6)
             val currentArtworkUrl = remember(currentTrack.id, currentTrack.thumbnailUrl, currentTrack.title, currentTrack.artist) {
                 currentTrack.thumbnailUrl ?: buildString {
