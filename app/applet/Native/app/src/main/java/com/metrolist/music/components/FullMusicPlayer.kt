@@ -30,7 +30,8 @@ fun FullMusicPlayer(
     accentColor: Color,
     onPlayPause: () -> Unit,
     onClose: () -> Unit,
-    onOpenLyrics: () -> Unit
+    onOpenLyrics: () -> Unit,
+    onSeek: (Float) -> Unit = {}
 ) {
     Box(
         modifier = Modifier
@@ -93,7 +94,7 @@ fun FullMusicPlayer(
             Column(modifier = Modifier.fillMaxWidth()) {
                 Slider(
                     value = progress,
-                    onValueChange = {},
+                    onValueChange = onSeek,
                     colors = SliderDefaults.colors(
                         thumbColor = Color.White,
                         activeTrackColor = Color.White,
