@@ -4,6 +4,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -21,7 +25,8 @@ fun MiniWavyArtworkRing(
     progress: Float,
     isPlaying: Boolean,
     accentColor: Color,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    artworkUrl: String? = null
 ) {
     Box(
         modifier = Modifier
@@ -48,6 +53,15 @@ fun MiniWavyArtworkRing(
                 sweepAngle = angleSweep,
                 useCenter = false,
                 style = Stroke(width = 4.dp.toPx())
+            )
+        }
+
+        if (!artworkUrl.isNullOrBlank()) {
+            AsyncImage(
+                model = artworkUrl,
+                contentDescription = "Current track artwork",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(36.dp).clip(CircleShape)
             )
         }
 
