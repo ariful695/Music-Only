@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -23,9 +25,17 @@ fun MetrolistLyricsView(
     trackTitle: String,
     lyrics: List<LyricLine>,
     accentColor: Color,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    currentPositionSec: Float = 0f,
+    onSeekTo: (Float) -> Unit = {}
 ) {
-    var activeLineIndex by remember { mutableStateOf(1) }
+    val listState = rememberLazyListState()
+    val activeLineIndex = remember(lyrics, currentPositionSec) {
+        lyrics.indexOfLast { it.timeSec <= currentPositionSec }.coerceAtLeast(0)
+    }
+    LaunchedEffect(activeLineIndex) {
+        if (lyrics.isNotEmpty()) listState.animateScrollToItem(activeLineIndex)
+    }
 
     Box(
         modifier = Modifier
@@ -53,6 +63,7 @@ fun MetrolistLyricsView(
             Spacer(modifier = Modifier.height(24.dp))
 
             LazyColumn(
+                state = listState,
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
@@ -61,7 +72,7 @@ fun MetrolistLyricsView(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { activeLineIndex = index },
+                            .clickable { onSeekTo(line.timeSec.toFloat()) },
                         color = if (isActive) accentColor.copy(alpha = 0.2f) else Color.Transparent,
                         shape = RoundedCornerShape(12.dp)
                     ) {
