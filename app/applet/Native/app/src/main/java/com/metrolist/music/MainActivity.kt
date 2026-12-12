@@ -32,6 +32,19 @@ class MainActivity : ComponentActivity() {
             var showFullPlayer by remember { mutableStateOf(false) }
             var showLyrics by remember { mutableStateOf(false) }
 
+            LaunchedEffect(currentTrack.id) {
+                if (currentTrack.lyrics.isEmpty() && currentTrack.videoId != null) {
+                    try {
+                        val fetchedLyrics = com.metrolist.music.data.MusicApiRepository.lyrics(currentTrack)
+                        if (fetchedLyrics.isNotEmpty()) {
+                            currentTrack = currentTrack.copy(lyrics = fetchedLyrics)
+                        }
+                    } catch (_: Exception) {
+                        // Keep the player usable when a lyrics provider is unavailable.
+                    }
+                }
+            }
+
             MaterialTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
