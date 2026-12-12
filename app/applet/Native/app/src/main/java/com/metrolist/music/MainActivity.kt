@@ -146,11 +146,14 @@ class MainActivity : ComponentActivity() {
                                 MiniPlayer(
                                     title = currentTrack.title,
                                     artist = currentTrack.artist,
-                                    artworkUrl = currentArtworkUrl,
                                     isPlaying = isPlaying,
                                     progress = progress,
                                     accentColor = accentColor,
-                                    onPlayPauseToggle = {\n                                        if (isPlaying) exoPlayer.pause() else exoPlayer.play()\n                                        isPlaying = !isPlaying\n                                    },\n                                    artworkUrl = currentArtworkUrl
+                                    onPlayPauseToggle = {
+                                        if (isPlaying) exoPlayer.pause() else exoPlayer.play()
+                                        isPlaying = !isPlaying
+                                    },
+                                    artworkUrl = currentArtworkUrl
                                 )
                             }
                         }
@@ -160,14 +163,20 @@ class MainActivity : ComponentActivity() {
                             FullMusicPlayer(
                                 trackTitle = currentTrack.title,
                                 artistName = currentTrack.artist,
-                                albumArt = currentArtworkUrl
+                                albumArt = currentArtworkUrl,
                                 isPlaying = isPlaying,
                                 progress = progress,
                                 accentColor = accentColor,
-                                onPlayPause = {\n                                    if (isPlaying) exoPlayer.pause() else exoPlayer.play()\n                                    isPlaying = !isPlaying\n                                },
+                                onPlayPause = {
+                                    if (isPlaying) exoPlayer.pause() else exoPlayer.play()
+                                    isPlaying = !isPlaying
+                                },
                                 onClose = { showFullPlayer = false },
                                 onOpenLyrics = { showLyrics = true },
-                                onSeek = { value ->\n                                    val duration = exoPlayer.duration\n                                    if (duration > 0L) exoPlayer.seekTo((duration * value).toLong())\n                                }
+                                onSeek = { value ->
+                                    val duration = exoPlayer.duration
+                                    if (duration > 0L) exoPlayer.seekTo((duration * value).toLong())
+                                }
                             )
                         }
 
