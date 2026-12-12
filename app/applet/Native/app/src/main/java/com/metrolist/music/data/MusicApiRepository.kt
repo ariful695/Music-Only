@@ -68,7 +68,7 @@ object MusicApiRepository {
             val array = json.optJSONArray("lyrics") ?: JSONArray()
             buildList {
                 for (index in 0 until array.length()) {
-                    parseLyricLine(line = array.optJSONObject(index) ?: continue)?.let(::add)
+                    parseLyricLine(line = array.optJSONObject(index) ?: continue)?.let { add(it) }
                 }
             }
         }
@@ -150,7 +150,7 @@ object MusicApiRepository {
                 val lyrics = buildList {
                     if (lyricArray != null) {
                         for (lineIndex in 0 until lyricArray.length()) {
-                            parseLyricLine(line = lyricArray.optJSONObject(lineIndex) ?: continue)?.let(::add)
+                            parseLyricLine(line = lyricArray.optJSONObject(lineIndex) ?: continue)?.let { add(it) }
                         }
                     }
                 }
