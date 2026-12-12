@@ -1,29 +1,38 @@
 package com.metrolist.music.components
 
+import android.content.Context
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.layout.ContentScale
-import android.net.Uri
-import coil.compose.AsyncImage
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.metrolist.music.data.MusicAlbum
 import com.metrolist.music.data.MusicApiRepository
+import com.metrolist.music.data.MusicArtist
 import com.metrolist.music.data.Track
 import kotlinx.coroutines.delay
 
@@ -32,18 +41,28 @@ fun UniversalSearchHub(
     accentColor: Color,
     onSongSelected: (Track, List<Track>) -> Unit
 ) {
+    val context = LocalContext.current
+    val preferences = remember { context.getSharedPreferences("music_only_search", Context.MODE_PRIVATE) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf("All") }
     var results by remember { mutableStateOf<List<Track>>(emptyList()) }
+    var albums by remember { mutableStateOf<List<MusicAlbum>>(emptyList()) }
+    var artists by remember { mutableStateOf<List<MusicArtist>>(emptyList()) }
+    var topTrack by remember { mutableStateOf<Track?>(null) }
     var suggestions by remember { mutableStateOf<List<String>>(emptyList()) }
     var isLoading by remember { mutableStateOf(false) }
+    var isLoadingDetail by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-
-    val context = LocalContext.current
-    val preferences = remember { context.getSharedPreferences("music_only_search", android.content.Context.MODE_PRIVATE) }
+    var selectedAlbum by remember { mutableStateOf<MusicAlbum?>(null) }
+    var selectedArtist by remember { mutableStateOf<MusicArtist?>(null) }
+    var albumTracks by remember { mutableStateOf<List<Track>>(emptyList()) }
+    var artistTracks by remember { mutableStateOf<List<Track>>(emptyList()) }
+    var artistAlbums by remember { mutableStateOf<List<MusicAlbum>>(emptyList()) }
     var recentSearches by remember {
         mutableStateOf(preferences.getString("recent_queries", "")?.split("\n")?.filter { it.isNotBlank() } ?: emptyList())
     }
+    val filters = listOf("All", "Songs", "Videos", "Albums", "Artists", "Playlists")
+
     fun rememberSearch(query: String) {
         val clean = query.trim()
         if (clean.isBlank()) return
@@ -51,57 +70,216 @@ fun UniversalSearchHub(
         recentSearches = updated
         preferences.edit().putString("recent_queries", updated.joinToString("\n")).apply()
     }
-    val filters = listOf("All", "Songs", "Videos", "Albums", "Artists", "Playlists")
+
+    fun resetDetail() {
+        selectedAlbum = null
+        selectedArtist = null
+        albumTracks = emptyList()
+        artistTracks = emptyList()
+        artistAlbums = emptyList()
+    }
 
     LaunchedEffect(searchQuery, selectedFilter) {
         val query = searchQuery.trim()
         results = emptyList()
+        albums = emptyList()
+        artists = emptyList()
+        topTrack = null
         suggestions = emptyList()
         errorMessage = null
         if (query.isBlank()) {
             isLoading = false
             return@LaunchedEffect
         }
-
         isLoading = true
-        delay(280)
+        delay(250)
         try {
             val response = MusicApiRepository.search(query, selectedFilter)
-            // The backend marks seed/demo fallback results as live=false.
-            // Never present those as real search matches.
             if (response.live) {
                 results = response.tracks
+                albums = response.albums
+                artists = response.artists
+                topTrack = response.topTrack
             } else {
-                errorMessage = "Live search is temporarily unavailable. Try again later."
+                errorMessage = "Live music search is temporarily unavailable. Please try again."
             }
             if (query.length >= 2) {
-                suggestions = MusicApiRepository.suggestions(query).take(6)
+                suggestions = MusicApiRepository.suggestions(query).take(7)
             }
         } catch (error: Exception) {
-            errorMessage = when {
-                error.message?.contains("HTTP") == true -> error.message
-                else -> "Could not connect to the music API. Check your internet connection."
-            }
+            errorMessage = error.message?.takeIf { it.contains("HTTP") }
+                ?: "Could not connect to the music service. Check your internet connection."
         } finally {
             isLoading = false
         }
     }
 
+    LaunchedEffect(selectedAlbum?.browseId) {
+        val browseId = selectedAlbum?.browseId ?: return@LaunchedEffect
+        isLoadingDetail = true
+        try {
+            val response = MusicApiRepository.album(browseId)
+            if (response.live) {
+                response.album?.let { selectedAlbum = it }
+                albumTracks = response.tracks
+            }
+        } catch (_: Exception) {
+            // Keep the album card and any tracks already available.
+        } finally {
+            isLoadingDetail = false
+        }
+    }
+
+    LaunchedEffect(selectedArtist?.browseId, selectedArtist?.name) {
+        val artist = selectedArtist ?: return@LaunchedEffect
+        isLoadingDetail = true
+        try {
+            val response = MusicApiRepository.artist(artist.browseId, artist.name)
+            if (response.live) {
+                response.artist?.let { selectedArtist = it }
+                artistTracks = response.tracks
+                artistAlbums = response.albums
+            }
+        } catch (_: Exception) {
+            // Keep the artist result visible if detail loading is unavailable.
+        } finally {
+            isLoadingDetail = false
+        }
+    }
+
+    if (selectedAlbum != null) {
+        val album = selectedAlbum!!
+        Column(modifier = Modifier.fillMaxSize().background(Color(0xFF09090B))) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = { resetDetail() }) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White)
+                }
+                Text("Album", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AsyncImage(
+                    model = albumArtworkUrl(album.thumbnailUrl, album.title, album.artist),
+                    contentDescription = album.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(132.dp).background(Color(0xFF222228), RoundedCornerShape(18.dp))
+                )
+                Spacer(Modifier.width(16.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(album.title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(album.artist, color = Color.LightGray, fontSize = 13.sp)
+                    Text("${album.type} · ${album.year.takeIf { it > 0 } ?: "YouTube Music"}", color = Color.Gray, fontSize = 11.sp)
+                    Spacer(Modifier.height(12.dp))
+                    Button(
+                        onClick = { albumTracks.firstOrNull()?.let { onSongSelected(it, albumTracks) } },
+                        enabled = albumTracks.isNotEmpty(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
+                    ) {
+                        Icon(Icons.Default.PlayArrow, contentDescription = null)
+                        Spacer(Modifier.width(4.dp))
+                        Text("Play")
+                    }
+                }
+            }
+            if (isLoadingDetail && albumTracks.isEmpty()) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = accentColor)
+            }
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(12.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                items(albumTracks, key = { it.id }) { track ->
+                    TrackResultRow(track, accentColor) {
+                        rememberSearch(searchQuery)
+                        onSongSelected(track, albumTracks)
+                    }
+                }
+            }
+        }
+        return
+    }
+
+    if (selectedArtist != null) {
+        val artist = selectedArtist!!
+        Column(modifier = Modifier.fillMaxSize().background(Color(0xFF09090B))) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = { resetDetail() }) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White)
+                }
+                Text("Artist", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AsyncImage(
+                    model = albumArtworkUrl(artist.thumbnailUrl, artist.name, artist.name),
+                    contentDescription = artist.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(112.dp).background(Color(0xFF222228), RoundedCornerShape(56.dp))
+                )
+                Spacer(Modifier.width(16.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(artist.name, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text(artist.subtitle, color = Color.Gray, fontSize = 12.sp)
+                    Spacer(Modifier.height(10.dp))
+                    Button(
+                        onClick = { artistTracks.firstOrNull()?.let { onSongSelected(it, artistTracks) } },
+                        enabled = artistTracks.isNotEmpty(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)
+                    ) {
+                        Icon(Icons.Default.PlayArrow, contentDescription = null)
+                        Spacer(Modifier.width(4.dp))
+                        Text("Play top songs")
+                    }
+                }
+            }
+            if (isLoadingDetail && artistTracks.isEmpty()) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = accentColor)
+            }
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(12.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                if (artistAlbums.isNotEmpty()) {
+                    item { Text("Albums", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+                    items(artistAlbums, key = { "artist-album-${it.id}" }) { albumItem ->
+                        AlbumResultRow(albumItem, accentColor) { selectedArtist = null; selectedAlbum = albumItem }
+                    }
+                    item { Text("Top songs", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+                }
+                items(artistTracks, key = { it.id }) { track ->
+                    TrackResultRow(track, accentColor) { onSongSelected(track, artistTracks) }
+                }
+            }
+        }
+        return
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(Color(0xFF09090B))
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         OutlinedTextField(
             value = searchQuery,
-            onValueChange = { searchQuery = it },
+            onValueChange = { searchQuery = it; resetDetail() },
             placeholder = { Text("Search songs, artists, albums...", color = Color.Gray) },
-            leadingIcon = {
-                Icon(Icons.Default.Search, contentDescription = null, tint = accentColor)
-            },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = accentColor) },
             trailingIcon = {
                 if (searchQuery.isNotEmpty()) {
-                    IconButton(onClick = { searchQuery = "" }) {
+                    IconButton(onClick = { searchQuery = ""; resetDetail() }) {
                         Icon(Icons.Default.Close, contentDescription = "Clear search", tint = Color.Gray)
                     }
                 }
@@ -109,6 +287,8 @@ fun UniversalSearchHub(
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             shape = RoundedCornerShape(24.dp),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { rememberSearch(searchQuery) }),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = accentColor,
                 unfocusedBorderColor = Color(0xFF27272A),
@@ -120,43 +300,43 @@ fun UniversalSearchHub(
             )
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(Modifier.height(12.dp))
 
         if (searchQuery.isBlank()) {
-            Text("Recent Searches", color = Color.White, fontSize = 16.sp, style = MaterialTheme.typography.titleMedium)
-            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("Recent searches", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                if (recentSearches.isNotEmpty()) {
+                    TextButton(onClick = {
+                        recentSearches = emptyList()
+                        preferences.edit().remove("recent_queries").apply()
+                    }) { Text("Clear", color = Color.Gray) }
+                }
+            }
             if (recentSearches.isEmpty()) {
                 Text("Your searches will appear here", color = Color.Gray, fontSize = 13.sp)
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                recentSearches.chunked(2).forEach { rowTerms ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        rowTerms.forEach { term ->
-                            Surface(
-                                modifier = Modifier.clickable { searchQuery = term },
-                                color = Color(0xFF27272A),
-                                shape = RoundedCornerShape(18.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Icon(Icons.Default.History, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(15.dp))
-                                    Text(term, color = Color.White, fontSize = 12.sp)
-                                }
-                            }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    recentSearches.forEach { term ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable { searchQuery = term }.padding(vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.History, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Text(term, color = Color.LightGray, fontSize = 14.sp)
                         }
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(Modifier.height(18.dp))
             Text("Search to discover music", color = Color.Gray, fontSize = 14.sp)
         } else {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 filters.forEach { filter ->
@@ -165,7 +345,7 @@ fun UniversalSearchHub(
                         onClick = { selectedFilter = filter },
                         label = { Text(filter, fontSize = 12.sp) },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = accentColor.copy(alpha = 0.22f),
+                            selectedContainerColor = accentColor.copy(alpha = 0.24f),
                             selectedLabelColor = Color.White,
                             labelColor = Color.LightGray
                         )
@@ -174,84 +354,143 @@ fun UniversalSearchHub(
             }
 
             if (suggestions.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(Modifier.height(8.dp))
                 suggestions.forEach { suggestion ->
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { searchQuery = suggestion }
-                            .padding(vertical = 7.dp),
+                        modifier = Modifier.fillMaxWidth().clickable { searchQuery = suggestion }.padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Search, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(suggestion, color = Color.LightGray, fontSize = 14.sp)
+                        Icon(Icons.Default.Search, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Text(suggestion, color = Color.LightGray, fontSize = 13.sp)
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(Modifier.height(8.dp))
             when {
-                isLoading -> {
-                    Box(modifier = Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = accentColor, strokeWidth = 2.dp)
-                    }
+                isLoading -> Box(Modifier.fillMaxWidth().padding(22.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = accentColor, strokeWidth = 2.dp)
                 }
-                errorMessage != null -> {
-                    Text(errorMessage.orEmpty(), color = Color(0xFFFCA5A5), fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp))
-                }
-                results.isEmpty() -> {
-                    Text("No results found", color = Color.Gray, fontSize = 14.sp, modifier = Modifier.padding(vertical = 12.dp))
-                }
+                errorMessage != null -> Text(errorMessage.orEmpty(), color = Color(0xFFFCA5A5), fontSize = 13.sp)
+                results.isEmpty() && albums.isEmpty() && artists.isEmpty() && topTrack == null ->
+                    Text("No results found", color = Color.Gray, fontSize = 14.sp)
             }
 
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(bottom = 18.dp)
             ) {
-                items(results, key = { it.id }) { track ->
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { rememberSearch(searchQuery); onSongSelected(track, results) },
-                        color = Color(0xFF18181B),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            AsyncImage(
-                                model = track.thumbnailUrl?.let { "https://cinima-65jq.onrender.com/api/ytmusic/proxy-image?url=${Uri.encode(it)}" }
-                                    ?: "https://cinima-65jq.onrender.com/api/ytmusic/artwork?title=${Uri.encode(track.title)}&artist=${Uri.encode(track.artist)}",
-                                contentDescription = "${track.title} artwork",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(54.dp)
-                                    .background(Color(0xFF27272A), RoundedCornerShape(10.dp))
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(track.title, color = Color.White, fontSize = 15.sp, maxLines = 1)
-                                Text(
-                                    listOf(track.artist, track.albumTitle).filter { it.isNotBlank() }.joinToString(" • "),
-                                    color = Color.Gray,
-                                    fontSize = 12.sp,
-                                    maxLines = 1
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .background(
-                                        color = try { Color(android.graphics.Color.parseColor(track.paletteColors.first())) } catch (_: Exception) { accentColor },
-                                        shape = RoundedCornerShape(50)
-                                    )
-                            )
+                if (selectedFilter == "All" && topTrack != null) {
+                    item {
+                        Text("Top result", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        TrackResultRow(topTrack!!, accentColor) {
+                            rememberSearch(searchQuery)
+                            onSongSelected(topTrack!!, results.ifEmpty { listOf(topTrack!!) })
+                        }
+                    }
+                }
+                if (selectedFilter == "All" || selectedFilter == "Albums" || selectedFilter == "Playlists") {
+                    if (albums.isNotEmpty()) item { Text("Albums & playlists", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+                    items(albums, key = { "album-${it.id}" }) { album ->
+                        AlbumResultRow(album, accentColor) { selectedAlbum = album }
+                    }
+                }
+                if (selectedFilter == "All" || selectedFilter == "Artists") {
+                    if (artists.isNotEmpty()) item { Text("Artists", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+                    items(artists, key = { "artist-${it.id}" }) { artist ->
+                        ArtistResultRow(artist) { selectedArtist = artist }
+                    }
+                }
+                if (selectedFilter != "Albums" && selectedFilter != "Artists" && selectedFilter != "Playlists") {
+                    if (results.isNotEmpty()) item { Text("Songs", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+                    items(results, key = { it.id }) { track ->
+                        TrackResultRow(track, accentColor) {
+                            rememberSearch(searchQuery)
+                            onSongSelected(track, results)
                         }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun TrackResultRow(track: Track, accentColor: Color, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        color = Color(0xFF18181B),
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AsyncImage(
+                model = albumArtworkUrl(track.thumbnailUrl, track.title, track.artist, track.videoId),
+                contentDescription = track.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(54.dp).background(Color(0xFF27272A), RoundedCornerShape(10.dp))
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(track.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(listOf(track.artist, track.albumTitle).filter { it.isNotBlank() }.joinToString(" · "), color = Color.Gray, fontSize = 12.sp, maxLines = 1)
+            }
+            Icon(Icons.Default.PlayArrow, contentDescription = "Play ${track.title}", tint = accentColor)
+        }
+    }
+}
+
+@Composable
+private fun AlbumResultRow(album: MusicAlbum, accentColor: Color, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        color = Color(0xFF18181B),
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            AsyncImage(
+                model = albumArtworkUrl(album.thumbnailUrl, album.title, album.artist),
+                contentDescription = album.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(54.dp).background(Color(0xFF27272A), RoundedCornerShape(10.dp))
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(album.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text("${album.type} · ${album.artist}", color = Color.Gray, fontSize = 12.sp, maxLines = 1)
+            }
+            Icon(Icons.Default.PlayArrow, contentDescription = "Open album", tint = accentColor)
+        }
+    }
+}
+
+@Composable
+private fun ArtistResultRow(artist: MusicArtist, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AsyncImage(
+            model = albumArtworkUrl(artist.thumbnailUrl, artist.name, artist.name),
+            contentDescription = artist.name,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(52.dp).background(Color(0xFF27272A, RoundedCornerShape(26.dp))
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(artist.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(artist.subtitle, color = Color.Gray, fontSize = 12.sp, maxLines = 1)
+        }
+    }
+}
+
+private fun albumArtworkUrl(thumbnail: String?, title: String, artist: String, videoId: String? = null): String {
+    val base = "https://cinima-65jq.onrender.com/api/ytmusic"
+    return thumbnail?.let { "$base/proxy-image?url=${Uri.encode(it)}" }
+        ?: "$base/artwork?title=${Uri.encode(title)}&artist=${Uri.encode(artist)}" +
+            (videoId?.let { "&videoId=${Uri.encode(it)}" } ?: "")
 }
