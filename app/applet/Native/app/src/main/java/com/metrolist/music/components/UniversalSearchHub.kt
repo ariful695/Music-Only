@@ -122,7 +122,7 @@ fun UniversalSearchHub(
             } else {
                 errorMessage = "Live music search is temporarily unavailable. Please try again."
             }
-        } catch (error) {
+        } catch (error: Exception) {
             errorMessage = error.message?.takeIf { it.contains("HTTP") }
                 ?: "Could not connect to the music service. Check your internet connection."
         } finally {
