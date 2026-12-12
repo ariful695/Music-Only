@@ -34,6 +34,15 @@ class MainActivity : ComponentActivity() {
             var currentTab by remember { mutableStateOf("home") }
             var currentTrack by remember { mutableStateOf(CatalogRepository.seedTracks[1]) } // Blinding Lights (Remix)
             val accentColor = Color(0xFF8B5CF6)
+            val currentArtworkUrl = remember(currentTrack.id, currentTrack.thumbnailUrl, currentTrack.title, currentTrack.artist) {
+                currentTrack.thumbnailUrl ?: buildString {
+                    append("https://cinima-65jq.onrender.com/api/ytmusic/artwork?title=")
+                    append(Uri.encode(currentTrack.title))
+                    append("&artist=")
+                    append(Uri.encode(currentTrack.artist))
+                    currentTrack.videoId?.let { append("&videoId=").append(Uri.encode(it)) }
+                }
+            }
             var isPlaying by remember { mutableStateOf(false) }
             var progress by remember { mutableStateOf(0f) }
             var currentPositionSec by remember { mutableStateOf(0f) }
@@ -140,7 +149,7 @@ class MainActivity : ComponentActivity() {
                                     isPlaying = isPlaying,
                                     progress = progress,
                                     accentColor = accentColor,
-                                    onPlayPauseToggle = {\n                                        if (isPlaying) exoPlayer.pause() else exoPlayer.play()\n                                        isPlaying = !isPlaying\n                                    }
+                                    onPlayPauseToggle = {\n                                        if (isPlaying) exoPlayer.pause() else exoPlayer.play()\n                                        isPlaying = !isPlaying\n                                    },\n                                    artworkUrl = currentArtworkUrl
                                 )
                             }
                         }
@@ -150,7 +159,7 @@ class MainActivity : ComponentActivity() {
                             FullMusicPlayer(
                                 trackTitle = currentTrack.title,
                                 artistName = currentTrack.artist,
-                                albumArt = currentTrack.thumbnailUrl ?: buildString {\n                                    append("https://cinima-65jq.onrender.com/api/ytmusic/artwork?title=")\n                                    append(Uri.encode(currentTrack.title))\n                                    append("&artist=")\n                                    append(Uri.encode(currentTrack.artist))\n                                    currentTrack.videoId?.let { append("&videoId=").append(Uri.encode(it)) }\n                                },
+                                albumArt = currentArtworkUrl
                                 isPlaying = isPlaying,
                                 progress = progress,
                                 accentColor = accentColor,
