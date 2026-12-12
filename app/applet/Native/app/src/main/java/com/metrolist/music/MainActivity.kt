@@ -3,6 +3,7 @@ package com.metrolist.music
 import android.os.Bundle
 import android.net.Uri
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -47,6 +48,8 @@ class MainActivity : ComponentActivity() {
                 trackArtworkUrl(currentTrack)
             }
             var isPlaying by remember { mutableStateOf(false) }
+            var shuffleEnabled by remember { mutableStateOf(false) }
+            var repeatEnabled by remember { mutableStateOf(false) }
             var progress by remember { mutableStateOf(0f) }
             var currentPositionSec by remember { mutableStateOf(0f) }
             var showFullPlayer by remember { mutableStateOf(false) }
@@ -195,10 +198,21 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onNext = {
                                     if (playbackQueue.isNotEmpty()) {
-                                        currentQueueIndex = (currentQueueIndex + 1) % playbackQueue.size
+                                        currentQueueIndex = if (shuffleEnabled && playbackQueue.size > 1) {
+                                            (playbackQueue.indices.filter { it != currentQueueIndex }).random()
+                                        } else {
+                                            (currentQueueIndex + 1) % playbackQueue.size
+                                        }
                                         currentTrack = playbackQueue[currentQueueIndex]
                                         shouldStartPlayback = true
                                     }
+                                },
+                                shuffleEnabled = shuffleEnabled,
+                                repeatEnabled = repeatEnabled,
+                                onToggleShuffle = { shuffleEnabled = !shuffleEnabled },
+                                onToggleRepeat = {
+                                    repeatEnabled = !repeatEnabled
+                                    exoPlayer.repeatMode = if (repeatEnabled) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE
                                 }
                             )
                         }
