@@ -1,3 +1,4 @@
+@file:JvmName("NativeMiniWavyArtworkRingFile")
 package com.metrolist.music.components
 
 import androidx.compose.animation.core.*
