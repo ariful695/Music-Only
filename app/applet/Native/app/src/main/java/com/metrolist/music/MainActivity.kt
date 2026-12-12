@@ -337,7 +337,7 @@ fun HomeScreen(accentColor: Color, onSongClick: (Track) -> Unit) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         AsyncImage(
-                            model = track.thumbnailUrl ?: "https://cinima-65jq.onrender.com/api/ytmusic/artwork?title=${Uri.encode(track.title)}&artist=${Uri.encode(track.artist)}",
+                            model = trackArtworkUrl(track),
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
