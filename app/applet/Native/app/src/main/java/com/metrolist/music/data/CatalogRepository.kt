@@ -9,7 +9,9 @@ data class Track(
     val playsLabel: String,
     val paletteColors: List<String>,
     val moods: List<String>,
-    val lyrics: List<LyricLine>
+    val lyrics: List<LyricLine>,
+    val videoId: String? = null,
+    val thumbnailUrl: String? = null
 )
 
 data class LyricLine(
