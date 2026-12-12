@@ -14,10 +14,18 @@ data class Track(
     val thumbnailUrl: String? = null
 )
 
+data class LyricWord(
+    val timeSec: Float,
+    val text: String,
+    val endTimeSec: Float? = null
+)
+
 data class LyricLine(
     val timeSec: Int,
     val text: String,
-    val translation: String? = null
+    val translation: String? = null,
+    val words: List<LyricWord> = emptyList(),
+    val endTimeSec: Float? = null
 )
 
 object CatalogRepository {
