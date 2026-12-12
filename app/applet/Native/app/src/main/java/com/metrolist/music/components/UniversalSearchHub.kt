@@ -24,7 +24,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun UniversalSearchHub(
     accentColor: Color,
-    onSongSelected: (Track) -> Unit
+    onSongSelected: (Track, List<Track>) -> Unit
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf("All") }
@@ -191,7 +191,7 @@ fun UniversalSearchHub(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onSongSelected(track) },
+                            .clickable { onSongSelected(track, results) },
                         color = Color(0xFF18181B),
                         shape = RoundedCornerShape(12.dp)
                     ) {
