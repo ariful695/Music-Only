@@ -1,6 +1,8 @@
 package com.metrolist.music
 
 import android.os.Bundle
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -24,6 +26,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
+            val exoPlayer = remember { ExoPlayer.Builder(this@MainActivity).build() }
+            DisposableEffect(exoPlayer) {
+                onDispose { exoPlayer.release() }
+            }
             var currentTab by remember { mutableStateOf("home") }
             var currentTrack by remember { mutableStateOf(CatalogRepository.seedTracks[1]) } // Blinding Lights (Remix)
             val accentColor = Color(0xFF8B5CF6)
@@ -31,8 +37,27 @@ class MainActivity : ComponentActivity() {
             var progress by remember { mutableStateOf(0f) }
             var showFullPlayer by remember { mutableStateOf(false) }
             var showLyrics by remember { mutableStateOf(false) }
+            var shouldStartPlayback by remember { mutableStateOf(false) }
 
-            LaunchedEffect(currentTrack.id) {
+            LaunchedEffect(currentTrack.id, shouldStartPlayback) {
+                if (shouldStartPlayback) {
+                    try {
+                        val stream = com.metrolist.music.data.MusicApiRepository.stream(currentTrack)
+                        if (stream.streamable && stream.audioUrl != null) {
+                            exoPlayer.setMediaItem(MediaItem.fromUri(stream.audioUrl))
+                            exoPlayer.prepare()
+                            exoPlayer.play()
+                            isPlaying = true
+                        } else {
+                            isPlaying = false
+                        }
+                    } catch (_: Exception) {
+                        isPlaying = false
+                    } finally {
+                        shouldStartPlayback = false
+                    }
+                }
+
                 if (currentTrack.lyrics.isEmpty() && currentTrack.videoId != null) {
                     try {
                         val fetchedLyrics = com.metrolist.music.data.MusicApiRepository.lyrics(currentTrack)
@@ -76,6 +101,7 @@ class MainActivity : ComponentActivity() {
                                         accentColor = accentColor,
                                         onSongClick = { track ->
                                             currentTrack = track
+                                            shouldStartPlayback = true
                                             showFullPlayer = true
                                         }
                                     )
@@ -84,6 +110,7 @@ class MainActivity : ComponentActivity() {
                                         accentColor = accentColor,
                                         onSongSelected = { track ->
                                             currentTrack = track
+                                            shouldStartPlayback = true
                                             showFullPlayer = true
                                         }
                                     )
@@ -112,7 +139,7 @@ class MainActivity : ComponentActivity() {
                                 isPlaying = isPlaying,
                                 progress = progress,
                                 accentColor = accentColor,
-                                onPlayPause = { isPlaying = !isPlaying },
+                                onPlayPause = {\n                                    if (isPlaying) exoPlayer.pause() else exoPlayer.play()\n                                    isPlaying = !isPlaying\n                                },
                                 onClose = { showFullPlayer = false },
                                 onOpenLyrics = { showLyrics = true }
                             )
