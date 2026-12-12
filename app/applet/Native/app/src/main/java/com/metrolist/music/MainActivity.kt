@@ -1,6 +1,7 @@
 package com.metrolist.music
 
 import android.os.Bundle
+import android.net.Uri
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.activity.ComponentActivity
@@ -125,7 +126,7 @@ class MainActivity : ComponentActivity() {
                                     isPlaying = isPlaying,
                                     progress = progress,
                                     accentColor = accentColor,
-                                    onPlayPauseToggle = { isPlaying = !isPlaying }
+                                    onPlayPauseToggle = {\n                                        if (isPlaying) exoPlayer.pause() else exoPlayer.play()\n                                        isPlaying = !isPlaying\n                                    }
                                 )
                             }
                         }
@@ -135,7 +136,7 @@ class MainActivity : ComponentActivity() {
                             FullMusicPlayer(
                                 trackTitle = currentTrack.title,
                                 artistName = currentTrack.artist,
-                                albumArt = currentTrack.id,
+                                albumArt = currentTrack.thumbnailUrl ?: buildString {\n                                    append("https://cinima-65jq.onrender.com/api/ytmusic/artwork?title=")\n                                    append(Uri.encode(currentTrack.title))\n                                    append("&artist=")\n                                    append(Uri.encode(currentTrack.artist))\n                                    currentTrack.videoId?.let { append("&videoId=").append(Uri.encode(it)) }\n                                },
                                 isPlaying = isPlaying,
                                 progress = progress,
                                 accentColor = accentColor,
