@@ -1,0 +1,6 @@
+{
+  "name": "Euthopiar",
+  "description": "All-in-one Material 3 Expressive streaming super-app unifying Movies, Series, Anime (CloudStream/Nuvio), Live TV & Sports (Playfy/Cricfy), and a Metrolist-grade Music Player.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
