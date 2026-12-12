@@ -58,7 +58,12 @@ fun FullMusicPlayer(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        accentColor.copy(alpha = 0.34f),
+                        Color(
+                            red = accentColor.red * 0.24f,
+                            green = accentColor.green * 0.24f,
+                            blue = accentColor.blue * 0.24f,
+                            alpha = 1f
+                        ),
                         Color(0xFF171316),
                         Color(0xFF09090B)
                     )
