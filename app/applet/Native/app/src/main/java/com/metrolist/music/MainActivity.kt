@@ -32,7 +32,7 @@ class MainActivity : ComponentActivity() {
                 onDispose { exoPlayer.release() }
             }
             var currentTab by remember { mutableStateOf("home") }
-            var currentTrack by remember { mutableStateOf(CatalogRepository.seedTracks[1]) } // Blinding Lights (Remix)
+            var currentTrack by remember { mutableStateOf(CatalogRepository.seedTracks[1]) } // Initial selection only; playback starts after an explicit user action\n            var playbackQueue by remember { mutableStateOf(CatalogRepository.seedTracks) }\n            var currentQueueIndex by remember { mutableIntStateOf(1) }
             val accentColor = Color(0xFF8B5CF6)
             val currentArtworkUrl = remember(currentTrack.id, currentTrack.thumbnailUrl, currentTrack.title, currentTrack.artist) {
                 currentTrack.thumbnailUrl ?: buildString {
@@ -124,6 +124,8 @@ class MainActivity : ComponentActivity() {
                                     "home" -> HomeScreen(
                                         accentColor = accentColor,
                                         onSongClick = { track ->
+                                            playbackQueue = CatalogRepository.seedTracks
+                                            currentQueueIndex = playbackQueue.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
                                             currentTrack = track
                                             shouldStartPlayback = true
                                             showFullPlayer = true
@@ -132,7 +134,9 @@ class MainActivity : ComponentActivity() {
                                     "library" -> LibraryScreen(accentColor = accentColor)
                                     "search" -> UniversalSearchHub(
                                         accentColor = accentColor,
-                                        onSongSelected = { track ->
+                                        onSongSelected = { track, queue ->
+                                            playbackQueue = queue.ifEmpty { listOf(track) }
+                                            currentQueueIndex = playbackQueue.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
                                             currentTrack = track
                                             shouldStartPlayback = true
                                             showFullPlayer = true
@@ -176,6 +180,22 @@ class MainActivity : ComponentActivity() {
                                 onSeek = { value ->
                                     val duration = exoPlayer.duration
                                     if (duration > 0L) exoPlayer.seekTo((duration * value).toLong())
+                                },
+                                currentPositionSec = currentPositionSec,
+                                durationSec = currentTrack.durationSec,
+                                onPrevious = {
+                                    if (playbackQueue.isNotEmpty()) {
+                                        currentQueueIndex = (currentQueueIndex - 1 + playbackQueue.size) % playbackQueue.size
+                                        currentTrack = playbackQueue[currentQueueIndex]
+                                        shouldStartPlayback = true
+                                    }
+                                },
+                                onNext = {
+                                    if (playbackQueue.isNotEmpty()) {
+                                        currentQueueIndex = (currentQueueIndex + 1) % playbackQueue.size
+                                        currentTrack = playbackQueue[currentQueueIndex]
+                                        shouldStartPlayback = true
+                                    }
                                 }
                             )
                         }
