@@ -24,6 +24,7 @@ data class LyricLine(
     val timeSec: Int,
     val text: String,
     val translation: String? = null,
+    val romanization: String? = null,
     val words: List<LyricWord> = emptyList(),
     val endTimeSec: Float? = null
 )
