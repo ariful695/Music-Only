@@ -28,6 +28,24 @@ data class LyricLine(
     val endTimeSec: Float? = null
 )
 
+data class MusicAlbum(
+    val id: String,
+    val browseId: String,
+    val title: String,
+    val artist: String,
+    val year: Int,
+    val type: String,
+    val thumbnailUrl: String? = null
+)
+
+data class MusicArtist(
+    val id: String,
+    val browseId: String,
+    val name: String,
+    val subtitle: String,
+    val thumbnailUrl: String? = null
+)
+
 object CatalogRepository {
     val seedTracks = listOf(
         Track(
