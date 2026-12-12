@@ -24,11 +24,28 @@ jobs:
       with:
         distribution: 'temurin'
         java-version: '17'
-        cache: 'gradle'
+
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@v3
+
+    - name: Generate Gradle Wrapper if missing
+      run: |
+        if [ ! -f "gradlew" ]; then
+          gradle wrapper --gradle-version 8.5
+        fi
+      continue-on-error: true
+
+    - name: Make gradlew executable
+      run: chmod +x gradlew || true
+      continue-on-error: true
 
     - name: Build Debug APK with Gradle
-      run: gradle assembleDebug || ./gradlew assembleDebug
-      continue-on-error: true
+      run: |
+        if [ -f "./gradlew" ]; then
+          ./gradlew assembleDebug
+        else
+          gradle assembleDebug
+        fi
 
     - name: Upload APK Artifact
       uses: actions/upload-artifact@v4
