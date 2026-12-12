@@ -71,9 +71,6 @@ class MainActivity : ComponentActivity() {
                                         accentColor = accentColor,
                                         onSongSelected = { track ->
                                             currentTrack = track
-                                            try {
-                                                accentColor = Color(android.graphics.Color.parseColor(track.paletteColors[0]))
-                                            } catch (e: Exception) {}
                                             showFullPlayer = true
                                         }
                                     )
