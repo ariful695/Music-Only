@@ -123,16 +123,27 @@ object MusicApiRepository {
             }
         }
 
-    suspend fun suggestions(query: String): List<String> =
+    data class SuggestionsResponse(
+        val suggestions: List<String>,
+        val recommendedTracks: List<Track>,
+        val live: Boolean
+    )
+
+    suspend fun suggestions(query: String): SuggestionsResponse =
         withContext(Dispatchers.IO) {
             val json = get("$API_PREFIX/suggestions?q=${encode(query)}")
             val array = json.optJSONArray("suggestions") ?: JSONArray()
-            buildList {
+            val values = buildList {
                 for (index in 0 until array.length()) {
                     val value = array.optString(index).trim()
                     if (value.isNotEmpty()) add(value)
                 }
             }
+            SuggestionsResponse(
+                suggestions = values,
+                recommendedTracks = parseTracks(json.optJSONArray("recommendedTracks")),
+                live = json.optBoolean("live", true)
+            )
         }
 
     private fun parseAlbums(array: JSONArray?): List<MusicAlbum> {
