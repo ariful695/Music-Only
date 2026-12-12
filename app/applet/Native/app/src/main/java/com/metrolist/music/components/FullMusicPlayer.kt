@@ -1,7 +1,6 @@
 package com.metrolist.music.components
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -243,8 +242,7 @@ fun FullMusicPlayer(
                     ) {
                         AnimatedContent(
                             targetState = isPlaying,
-                            transitionSpec = { androidx.compose.animation.fadeIn(tween(120)) togetherWith androidx.compose.animation.fadeOut(tween(90)) },
-                            label = "play-pause"
+                                                        label = "play-pause"
                         ) { playing ->
                             Icon(
                                 if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
