@@ -18,6 +18,9 @@ object MusicApiRepository {
 
     data class SearchResponse(
         val tracks: List<Track>,
+        val albums: List<MusicAlbum>,
+        val artists: List<MusicArtist>,
+        val topTrack: Track?,
         val suggestions: List<String>,
         val live: Boolean
     )
@@ -27,8 +30,13 @@ object MusicApiRepository {
             val encodedQuery = encode(query)
             val encodedFilter = encode(filter)
             val json = get("$API_PREFIX/search?q=$encodedQuery&filter=$encodedFilter")
+            val topResult = json.optJSONObject("topResult")
+            val topTrackObject = topResult?.takeIf { it.optString("kind") == "track" }?.optJSONObject("track")
             SearchResponse(
                 tracks = parseTracks(json.optJSONArray("tracks")),
+                albums = parseAlbums(json.optJSONArray("albums")),
+                artists = parseArtists(json.optJSONArray("artists")),
+                topTrack = topTrackObject?.let { parseTracks(JSONArray().put(it)).firstOrNull() },
                 suggestions = emptyList(),
                 live = json.optBoolean("live", false)
             )
@@ -38,6 +46,35 @@ object MusicApiRepository {
         val tracks: List<Track>,
         val live: Boolean
     )
+
+    data class AlbumResponse(val album: MusicAlbum?, val tracks: List<Track>, val live: Boolean)
+    data class ArtistResponse(val artist: MusicArtist?, val albums: List<MusicAlbum>, val tracks: List<Track>, val live: Boolean)
+
+    suspend fun album(browseId: String): AlbumResponse = withContext(Dispatchers.IO) {
+        val json = get("$API_PREFIX/album?browseId=${encode(browseId)}")
+        AlbumResponse(
+            album = parseAlbum(json.optJSONObject("album")),
+            tracks = parseTracks(json.optJSONArray("tracks")),
+            live = json.optBoolean("live", false)
+        )
+    }
+
+    suspend fun artist(browseId: String? = null, name: String? = null): ArtistResponse = withContext(Dispatchers.IO) {
+        val query = buildString {
+            if (!browseId.isNullOrBlank()) append("browseId=${encode(browseId)}")
+            if (!name.isNullOrBlank()) {
+                if (isNotEmpty()) append("&")
+                append("name=${encode(name)}")
+            }
+        }
+        val json = get("$API_PREFIX/artist?$query")
+        ArtistResponse(
+            artist = parseArtist(json.optJSONObject("artist")),
+            albums = parseAlbums(json.optJSONArray("albums")),
+            tracks = parseTracks(json.optJSONArray("tracks")),
+            live = json.optBoolean("live", false)
+        )
+    }
 
     suspend fun home(mood: String = "All"): HomeResponse = withContext(Dispatchers.IO) {
         val json = get("$API_PREFIX/home?mood=${encode(mood)}")
@@ -97,6 +134,54 @@ object MusicApiRepository {
                 }
             }
         }
+
+    private fun parseAlbums(array: JSONArray?): List<MusicAlbum> {
+        if (array == null) return emptyList()
+        return buildList {
+            for (index in 0 until array.length()) {
+                parseAlbum(array.optJSONObject(index))?.let { add(it) }
+            }
+        }
+    }
+
+    private fun parseAlbum(item: JSONObject?): MusicAlbum? {
+        if (item == null) return null
+        val browseId = item.optString("browseId").ifBlank { item.optString("id") }
+        val title = item.optString("title").takeIf { it.isNotBlank() } ?: return null
+        if (browseId.isBlank()) return null
+        return MusicAlbum(
+            id = item.optString("id").ifBlank { browseId },
+            browseId = browseId,
+            title = title,
+            artist = item.optString("artist", "YouTube Music"),
+            year = item.optInt("year", 0),
+            type = item.optString("type", "Album"),
+            thumbnailUrl = item.optString("thumbnailUrl").takeIf { it.startsWith("http") }
+        )
+    }
+
+    private fun parseArtists(array: JSONArray?): List<MusicArtist> {
+        if (array == null) return emptyList()
+        return buildList {
+            for (index in 0 until array.length()) {
+                parseArtist(array.optJSONObject(index))?.let { add(it) }
+            }
+        }
+    }
+
+    private fun parseArtist(item: JSONObject?): MusicArtist? {
+        if (item == null) return null
+        val browseId = item.optString("browseId").ifBlank { item.optString("id") }
+        val name = item.optString("name").takeIf { it.isNotBlank() } ?: return null
+        if (browseId.isBlank()) return null
+        return MusicArtist(
+            id = item.optString("id").ifBlank { browseId },
+            browseId = browseId,
+            name = name,
+            subtitle = item.optString("subtitle", "Artist"),
+            thumbnailUrl = item.optString("thumbnailUrl").takeIf { it.startsWith("http") }
+        )
+    }
 
     private fun parseLyricLine(line: JSONObject): LyricLine? {
         val text = line.optString("text").takeIf { it.isNotBlank() } ?: return null
