@@ -169,7 +169,7 @@ fun MetrolistLyricsView(
                                         val wordActive = currentPositionSec >= word.timeSec && currentPositionSec < wordEnd
                                         val wordComplete = currentPositionSec >= wordEnd
                                         val wordColor = when {
-                                            wordActive || wordComplete -> Color.White
+                                            isActive && (wordActive || wordComplete) -> Color.White
                                             else -> Color(0xFF77777F)
                                         }
                                         withStyle(SpanStyle(color = wordColor, fontWeight = if (wordActive) FontWeight.Bold else FontWeight.SemiBold)) {
