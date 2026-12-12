@@ -34,6 +34,19 @@ object MusicApiRepository {
             )
         }
 
+    data class HomeResponse(
+        val tracks: List<Track>,
+        val live: Boolean
+    )
+
+    suspend fun home(mood: String = "All"): HomeResponse = withContext(Dispatchers.IO) {
+        val json = get("$API_PREFIX/home?mood=${encode(mood)}")
+        HomeResponse(
+            tracks = parseTracks(json.optJSONArray("tracks")),
+            live = json.optBoolean("live", false)
+        )
+    }
+
     data class StreamInfo(
         val streamable: Boolean,
         val audioUrl: String?,
