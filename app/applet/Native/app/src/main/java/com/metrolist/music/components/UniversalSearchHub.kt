@@ -3,6 +3,8 @@ package com.metrolist.music.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,6 +14,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -33,8 +36,19 @@ fun UniversalSearchHub(
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    val recentSearches = listOf("Blinding Lights", "Shape of You", "TURU R9", "FUNK POWER")
-    val filters = listOf("All", "Songs", "Videos", "Albums", "Artists")
+    val context = LocalContext.current
+    val preferences = remember { context.getSharedPreferences("music_only_search", android.content.Context.MODE_PRIVATE) }
+    var recentSearches by remember {
+        mutableStateOf(preferences.getString("recent_queries", "")?.split("\n")?.filter { it.isNotBlank() } ?: emptyList())
+    }
+    fun rememberSearch(query: String) {
+        val clean = query.trim()
+        if (clean.isBlank()) return
+        val updated = (listOf(clean) + recentSearches.filterNot { it.equals(clean, ignoreCase = true) }).take(10)
+        recentSearches = updated
+        preferences.edit().putString("recent_queries", updated.joinToString("\n")).apply()
+    }
+    val filters = listOf("All", "Songs", "Videos", "Albums", "Artists", "Playlists")
 
     LaunchedEffect(searchQuery, selectedFilter) {
         val query = searchQuery.trim()
@@ -108,6 +122,9 @@ fun UniversalSearchHub(
         if (searchQuery.isBlank()) {
             Text("Recent Searches", color = Color.White, fontSize = 16.sp, style = MaterialTheme.typography.titleMedium)
             Spacer(modifier = Modifier.height(8.dp))
+            if (recentSearches.isEmpty()) {
+                Text("Your searches will appear here", color = Color.Gray, fontSize = 13.sp)
+            }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 recentSearches.chunked(2).forEach { rowTerms ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -134,7 +151,9 @@ fun UniversalSearchHub(
             Text("Search to discover music", color = Color.Gray, fontSize = 14.sp)
         } else {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 filters.forEach { filter ->
@@ -191,7 +210,7 @@ fun UniversalSearchHub(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onSongSelected(track, results) },
+                            .clickable { rememberSearch(searchQuery); onSongSelected(track, results) },
                         color = Color(0xFF18181B),
                         shape = RoundedCornerShape(12.dp)
                     ) {
