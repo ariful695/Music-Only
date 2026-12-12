@@ -47,10 +47,12 @@ fun FullMusicPlayer(
     currentPositionSec: Float = 0f,
     durationSec: Int = 0,
     onPrevious: () -> Unit = {},
-    onNext: () -> Unit = {}
+    onNext: () -> Unit = {},
+    shuffleEnabled: Boolean = false,
+    repeatEnabled: Boolean = false,
+    onToggleShuffle: () -> Unit = {},
+    onToggleRepeat: () -> Unit = {}
 ) {
-    var shuffleEnabled by remember { mutableStateOf(false) }
-    var repeatEnabled by remember { mutableStateOf(false) }
     val transition = rememberInfiniteTransition(label = "player-visualizer")
     val phase by transition.animateFloat(
         initialValue = 0f,
@@ -193,7 +195,7 @@ fun FullMusicPlayer(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = { shuffleEnabled = !shuffleEnabled }) {
+                IconButton(onClick = onToggleShuffle) {
                     Icon(Icons.Default.Shuffle, contentDescription = "Shuffle", tint = if (shuffleEnabled) accentColor else Color.White.copy(alpha = 0.65f))
                 }
                 IconButton(onClick = onPrevious) {
@@ -219,7 +221,7 @@ fun FullMusicPlayer(
                 IconButton(onClick = onNext) {
                     Icon(Icons.Default.SkipNext, contentDescription = "Next track", tint = Color.White, modifier = Modifier.size(30.dp))
                 }
-                IconButton(onClick = { repeatEnabled = !repeatEnabled }) {
+                IconButton(onClick = onToggleRepeat) {
                     Icon(Icons.Default.Repeat, contentDescription = "Repeat", tint = if (repeatEnabled) accentColor else Color.White.copy(alpha = 0.65f))
                 }
             }
