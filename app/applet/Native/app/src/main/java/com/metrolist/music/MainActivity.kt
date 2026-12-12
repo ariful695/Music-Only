@@ -44,13 +44,7 @@ class MainActivity : ComponentActivity() {
             var currentQueueIndex by remember { mutableIntStateOf(1) }
             val accentColor = Color(0xFF8B5CF6)
             val currentArtworkUrl = remember(currentTrack.id, currentTrack.thumbnailUrl, currentTrack.title, currentTrack.artist) {
-                currentTrack.thumbnailUrl ?: buildString {
-                    append("https://cinima-65jq.onrender.com/api/ytmusic/artwork?title=")
-                    append(Uri.encode(currentTrack.title))
-                    append("&artist=")
-                    append(Uri.encode(currentTrack.artist))
-                    currentTrack.videoId?.let { append("&videoId=").append(Uri.encode(it)) }
-                }
+                trackArtworkUrl(currentTrack)
             }
             var isPlaying by remember { mutableStateOf(false) }
             var progress by remember { mutableStateOf(0f) }
@@ -227,6 +221,14 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+
+private fun trackArtworkUrl(track: Track): String {
+    val base = "https://cinima-65jq.onrender.com/api/ytmusic"
+    return track.thumbnailUrl?.let { "$base/proxy-image?url=${Uri.encode(it)}" }
+        ?: "$base/artwork?title=${Uri.encode(track.title)}&artist=${Uri.encode(track.artist)}" +
+            (track.videoId?.let { "&videoId=${Uri.encode(it)}" } ?: "")
+}
+
 @Composable
 fun HomeScreen(accentColor: Color, onSongClick: (Track) -> Unit) {
     var selectedMood by remember { mutableStateOf("All") }
@@ -296,7 +298,7 @@ fun HomeScreen(accentColor: Color, onSongClick: (Track) -> Unit) {
                         .clickable { onSongClick(track) }
                 ) {
                     AsyncImage(
-                        model = track.thumbnailUrl ?: "https://cinima-65jq.onrender.com/api/ytmusic/artwork?title=${Uri.encode(track.title)}&artist=${Uri.encode(track.artist)}",
+                        model = trackArtworkUrl(track),
                         contentDescription = "${track.title} artwork",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
