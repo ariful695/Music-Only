@@ -219,6 +219,7 @@ object MusicApiRepository {
             timeSec = line.optDouble("timeSec", 0.0).toInt(),
             text = text,
             translation = line.optString("translation").takeIf { it.isNotBlank() },
+            romanization = line.optString("romanization").takeIf { it.isNotBlank() },
             words = words,
             endTimeSec = line.optDouble("endTimeSec", Double.NaN).takeUnless { it.isNaN() }?.toFloat()
         )
