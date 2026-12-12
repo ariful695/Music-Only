@@ -127,7 +127,8 @@ fun MetrolistLyricsView(
             if (lyrics.isEmpty()) {
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
+                        .fillMaxWidth()
+                        .weight(1f)
                         .padding(24.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -137,7 +138,7 @@ fun MetrolistLyricsView(
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
-                        .fillMaxSize()
+                        .fillMaxWidth()
                         .weight(1f),
                     contentPadding = PaddingValues(
                         start = 24.dp,
