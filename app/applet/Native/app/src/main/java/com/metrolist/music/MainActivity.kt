@@ -146,6 +146,7 @@ class MainActivity : ComponentActivity() {
                                 MiniPlayer(
                                     title = currentTrack.title,
                                     artist = currentTrack.artist,
+                                    artworkUrl = currentArtworkUrl,
                                     isPlaying = isPlaying,
                                     progress = progress,
                                     accentColor = accentColor,
