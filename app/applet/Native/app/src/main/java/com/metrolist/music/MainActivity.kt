@@ -36,9 +36,23 @@ class MainActivity : ComponentActivity() {
             val accentColor = Color(0xFF8B5CF6)
             var isPlaying by remember { mutableStateOf(false) }
             var progress by remember { mutableStateOf(0f) }
+            var currentPositionSec by remember { mutableStateOf(0f) }
             var showFullPlayer by remember { mutableStateOf(false) }
             var showLyrics by remember { mutableStateOf(false) }
             var shouldStartPlayback by remember { mutableStateOf(false) }
+
+            LaunchedEffect(exoPlayer) {
+                while (true) {
+                    val duration = exoPlayer.duration
+                    val position = exoPlayer.currentPosition
+                    currentPositionSec = position.coerceAtLeast(0L) / 1000f
+                    progress = if (duration > 0L) {
+                        (position.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+                    } else 0f
+                    isPlaying = exoPlayer.isPlaying
+                    kotlinx.coroutines.delay(400)
+                }
+            }
 
             LaunchedEffect(currentTrack.id, shouldStartPlayback) {
                 if (shouldStartPlayback) {
@@ -142,7 +156,8 @@ class MainActivity : ComponentActivity() {
                                 accentColor = accentColor,
                                 onPlayPause = {\n                                    if (isPlaying) exoPlayer.pause() else exoPlayer.play()\n                                    isPlaying = !isPlaying\n                                },
                                 onClose = { showFullPlayer = false },
-                                onOpenLyrics = { showLyrics = true }
+                                onOpenLyrics = { showLyrics = true },
+                                onSeek = { value ->\n                                    val duration = exoPlayer.duration\n                                    if (duration > 0L) exoPlayer.seekTo((duration * value).toLong())\n                                }
                             )
                         }
 
@@ -152,7 +167,9 @@ class MainActivity : ComponentActivity() {
                                 trackTitle = currentTrack.title,
                                 lyrics = currentTrack.lyrics,
                                 accentColor = accentColor,
-                                onClose = { showLyrics = false }
+                                onClose = { showLyrics = false },
+                                currentPositionSec = currentPositionSec,
+                                onSeekTo = { seconds -> exoPlayer.seekTo((seconds * 1000f).toLong()) }
                             )
                         }
                     }
