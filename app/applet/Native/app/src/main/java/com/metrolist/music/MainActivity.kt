@@ -211,8 +211,9 @@ class MainActivity : ComponentActivity() {
                                 repeatEnabled = repeatEnabled,
                                 onToggleShuffle = { shuffleEnabled = !shuffleEnabled },
                                 onToggleRepeat = {
-                                    repeatEnabled = !repeatEnabled
-                                    exoPlayer.repeatMode = if (repeatEnabled) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE
+                                    val nextRepeat = !repeatEnabled
+                                    repeatEnabled = nextRepeat
+                                    exoPlayer.repeatMode = if (nextRepeat) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
                                 }
                             )
                         }
