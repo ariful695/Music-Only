@@ -17,7 +17,7 @@ import kotlin.math.*
  * Draws the Metrolist scalloped wavy circular progress ring around mini-player artwork.
  */
 @Composable
-fun MiniWavyArtworkRing(
+fun NativeMiniWavyArtworkRing(
     progressPercent: Float,
     isPlaying: Boolean,
     primaryColor: Color,
