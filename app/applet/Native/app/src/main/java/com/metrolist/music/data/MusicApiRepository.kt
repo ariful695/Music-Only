@@ -68,17 +68,7 @@ object MusicApiRepository {
             val array = json.optJSONArray("lyrics") ?: JSONArray()
             buildList {
                 for (index in 0 until array.length()) {
-                    val line = array.optJSONObject(index) ?: continue
-                    val text = line.optString("text")
-                    if (text.isNotBlank()) {
-                        add(
-                            LyricLine(
-                                timeSec = line.optDouble("timeSec", 0.0).toInt(),
-                                text = text,
-                                translation = line.optString("translation").takeIf { it.isNotBlank() }
-                            )
-                        )
-                    }
+                    parseLyricLine(line = array.optJSONObject(index) ?: continue)?.let(::add)
                 }
             }
         }
@@ -94,6 +84,36 @@ object MusicApiRepository {
                 }
             }
         }
+
+    private fun parseLyricLine(line: JSONObject): LyricLine? {
+        val text = line.optString("text").takeIf { it.isNotBlank() } ?: return null
+        val wordsArray = line.optJSONArray("words")
+        val words = buildList {
+            if (wordsArray != null) {
+                for (index in 0 until wordsArray.length()) {
+                    val word = wordsArray.optJSONObject(index) ?: continue
+                    val wordText = word.optString("text").ifBlank { word.optString("word") }
+                    if (wordText.isNotBlank()) {
+                        add(
+                            LyricWord(
+                                timeSec = word.optDouble("timeSec", word.optDouble("startTime", 0.0)).toFloat(),
+                                endTimeSec = word.optDouble("endTimeSec", word.optDouble("endTime", Double.NaN))
+                                    .takeUnless { it.isNaN() }?.toFloat(),
+                                text = wordText
+                            )
+                        )
+                    }
+                }
+            }
+        }
+        return LyricLine(
+            timeSec = line.optDouble("timeSec", 0.0).toInt(),
+            text = text,
+            translation = line.optString("translation").takeIf { it.isNotBlank() },
+            words = words,
+            endTimeSec = line.optDouble("endTimeSec", Double.NaN).takeUnless { it.isNaN() }?.toFloat()
+        )
+    }
 
     private fun get(path: String): JSONObject {
         val connection = (URL(BASE_URL + path).openConnection() as HttpURLConnection).apply {
@@ -130,17 +150,7 @@ object MusicApiRepository {
                 val lyrics = buildList {
                     if (lyricArray != null) {
                         for (lineIndex in 0 until lyricArray.length()) {
-                            val line = lyricArray.optJSONObject(lineIndex) ?: continue
-                            val text = line.optString("text")
-                            if (text.isNotBlank()) {
-                                add(
-                                    LyricLine(
-                                        timeSec = line.optDouble("timeSec", 0.0).toInt(),
-                                        text = text,
-                                        translation = line.optString("translation").takeIf { it.isNotBlank() }
-                                    )
-                                )
-                            }
+                            parseLyricLine(line = lyricArray.optJSONObject(lineIndex) ?: continue)?.let(::add)
                         }
                     }
                 }
