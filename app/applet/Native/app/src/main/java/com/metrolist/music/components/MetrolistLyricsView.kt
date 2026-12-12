@@ -38,7 +38,11 @@ fun MetrolistLyricsView(
     onSeekTo: (Float) -> Unit = {}
 ) {
     val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     var manualScrollPaused by remember(trackTitle) { mutableStateOf(false) }
+    var manualScrollVersion by remember(trackTitle) { mutableIntStateOf(0) }
+    var showTranslation by remember(trackTitle) { mutableStateOf(true) }
+    var showRomanization by remember(trackTitle) { mutableStateOf(true) }
     val activeLineIndex = remember(lyrics, currentPositionSec) {
         lyrics.indexOfLast { it.timeSec <= currentPositionSec }.coerceAtLeast(0)
     }
@@ -48,13 +52,14 @@ fun MetrolistLyricsView(
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
                 if (source == NestedScrollSource.UserInput && (consumed.y != 0f || available.y != 0f)) {
                     manualScrollPaused = true
+                    manualScrollVersion++
                 }
                 return Offset.Zero
             }
         }
     }
 
-    LaunchedEffect(manualScrollPaused) {
+    LaunchedEffect(manualScrollPaused, manualScrollVersion) {
         if (manualScrollPaused) {
             delay(5000)
             manualScrollPaused = false
@@ -108,16 +113,23 @@ fun MetrolistLyricsView(
                         maxLines = 1
                     )
                 }
-                if (manualScrollPaused) {
-                    Text(
-                        text = "Auto-scroll paused",
-                        color = Color.LightGray,
-                        fontSize = 11.sp,
-                        modifier = Modifier.padding(end = 6.dp)
-                    )
-                } else {
-                    Icon(Icons.Default.GraphicEq, contentDescription = null, tint = accentColor)
-                    Spacer(Modifier.width(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { showTranslation = !showTranslation }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) {
+                        Text("TRAN", color = if (showTranslation) accentColor else Color.Gray, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                    TextButton(onClick = { showRomanization = !showRomanization }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) {
+                        Text("ROM", color = if (showRomanization) accentColor else Color.Gray, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                    if (manualScrollPaused) {
+                        TextButton(onClick = {
+                            manualScrollPaused = false
+                            scope.launch { listState.animateScrollToItem(activeLineIndex) }
+                        }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
+                            Text("SYNC", color = accentColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                    } else {
+                        Icon(Icons.Default.GraphicEq, contentDescription = null, tint = accentColor)
+                    }
                 }
                 IconButton(onClick = onClose) {
                     Icon(Icons.Default.Close, contentDescription = "Close lyrics", tint = Color.White)
@@ -193,13 +205,23 @@ fun MetrolistLyricsView(
                                     fontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold
                                 )
                             }
-                            line.translation?.takeIf { it.isNotBlank() }?.let { translation ->
+                            line.translation?.takeIf { showTranslation && it.isNotBlank() }?.let { translation ->
                                 Spacer(Modifier.height(8.dp))
                                 Text(
                                     text = translation,
                                     color = if (isActive) Color(0xFFB7B7C0) else Color(0xFF55555D),
                                     fontSize = 14.sp,
                                     lineHeight = 21.sp
+                                )
+                            }
+                            line.romanization?.takeIf { showRomanization && it.isNotBlank() }?.let { romanization ->
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = romanization,
+                                    color = if (isActive) Color(0xFF9A9AA3) else Color(0xFF55555D),
+                                    fontSize = 12.sp,
+                                    lineHeight = 18.sp,
+                                    fontWeight = FontWeight.Medium
                                 )
                             }
                         }
