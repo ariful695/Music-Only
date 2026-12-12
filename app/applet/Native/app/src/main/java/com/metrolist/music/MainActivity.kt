@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
                         (position.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
                     } else 0f
                     isPlaying = exoPlayer.isPlaying
-                    kotlinx.coroutines.delay(400)
+                    kotlinx.coroutines.delay(50)
                 }
             }
 
