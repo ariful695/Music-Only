@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.sp
 import com.metrolist.music.components.*
 import com.metrolist.music.data.CatalogRepository
 import com.metrolist.music.data.Track
-import com.metrolist.music.ui.theme.PaletteExtractor
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -27,9 +26,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             var currentTab by remember { mutableStateOf("home") }
             var currentTrack by remember { mutableStateOf(CatalogRepository.seedTracks[1]) } // Blinding Lights (Remix)
-            var dominantColor by remember { mutableStateOf(Color(android.graphics.Color.parseColor(CatalogRepository.seedTracks[1].paletteColors[0]))) }
-            var isPlaying by remember { mutableStateOf(true) }
-            var progress by remember { mutableStateOf(0.45f) }
+            val accentColor = Color(0xFF8B5CF6)
+            var isPlaying by remember { mutableStateOf(false) }
+            var progress by remember { mutableStateOf(0f) }
             var showFullPlayer by remember { mutableStateOf(false) }
             var showLyrics by remember { mutableStateOf(false) }
 
@@ -49,7 +48,7 @@ class MainActivity : ComponentActivity() {
                             MetrolistTopNavigationBar(
                                 currentTab = currentTab,
                                 onTabSelected = { currentTab = it },
-                                accentColor = dominantColor,
+                                accentColor = accentColor,
                                 onSearchClick = { currentTab = "search" }
                             )
 
@@ -61,22 +60,19 @@ class MainActivity : ComponentActivity() {
                             ) {
                                 when (currentTab) {
                                     "home" -> HomeScreen(
-                                        accentColor = dominantColor,
+                                        accentColor = accentColor,
                                         onSongClick = { track ->
                                             currentTrack = track
-                                            try {
-                                                dominantColor = Color(android.graphics.Color.parseColor(track.paletteColors[0]))
-                                            } catch (e: Exception) {}
                                             showFullPlayer = true
                                         }
                                     )
-                                    "library" -> LibraryScreen(accentColor = dominantColor)
+                                    "library" -> LibraryScreen(accentColor = accentColor)
                                     "search" -> UniversalSearchHub(
-                                        accentColor = dominantColor,
+                                        accentColor = accentColor,
                                         onSongSelected = { track ->
                                             currentTrack = track
                                             try {
-                                                dominantColor = Color(android.graphics.Color.parseColor(track.paletteColors[0]))
+                                                accentColor = Color(android.graphics.Color.parseColor(track.paletteColors[0]))
                                             } catch (e: Exception) {}
                                             showFullPlayer = true
                                         }
@@ -91,7 +87,7 @@ class MainActivity : ComponentActivity() {
                                     artist = currentTrack.artist,
                                     isPlaying = isPlaying,
                                     progress = progress,
-                                    accentColor = dominantColor,
+                                    accentColor = accentColor,
                                     onPlayPauseToggle = { isPlaying = !isPlaying }
                                 )
                             }
@@ -105,7 +101,7 @@ class MainActivity : ComponentActivity() {
                                 albumArt = currentTrack.id,
                                 isPlaying = isPlaying,
                                 progress = progress,
-                                accentColor = dominantColor,
+                                accentColor = accentColor,
                                 onPlayPause = { isPlaying = !isPlaying },
                                 onClose = { showFullPlayer = false },
                                 onOpenLyrics = { showLyrics = true }
@@ -117,7 +113,7 @@ class MainActivity : ComponentActivity() {
                             MetrolistLyricsView(
                                 trackTitle = currentTrack.title,
                                 lyrics = currentTrack.lyrics,
-                                accentColor = dominantColor,
+                                accentColor = accentColor,
                                 onClose = { showLyrics = false }
                             )
                         }
@@ -151,7 +147,7 @@ fun HomeScreen(accentColor: Color, onSongClick: (Track) -> Unit) {
                         }
                         Box(
                             modifier = Modifier.size(12.dp).background(
-                                color = try { Color(android.graphics.Color.parseColor(track.paletteColors[0])) } catch (e: Exception) { accentColor },
+                                color = accentColor,
                                 shape = RoundedCornerShape(50)
                             )
                         )
