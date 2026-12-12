@@ -2,7 +2,7 @@ package com.metrolist.music.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-object PaletteExtractor {
+object LegacyPaletteExtractor {
     fun extractDominantColor(artworkUrl: String): Color {
         // Dynamic color extraction logic matching Metrolist web app
         return when {
